@@ -6,13 +6,13 @@ Order food by chatting with an AI. Three pieces, one repo, one deployment:
 2. **Twiggy MCP server**: the same features as 8 MCP tools over Streamable HTTP at `/mcp`, with a bearer token per user.
 3. **Genie**: a streaming web chat that uses the same tools, with a visible tool-call trace and a live cart panel.
 
-**Live app:** `https://YOUR-LIVE-LINK`  (MCP endpoint: `https://YOUR-LIVE-LINK/mcp`)
+**Live app:** `https://twiggy-genie-vwso.onrender.com`  (MCP endpoint: `https://twiggy-genie-vwso.onrender.com/mcp`)
 The free host sleeps when idle; the first request can take about a minute.
 
 ## Get a test token
 
 ```bash
-curl -X POST https://YOUR-LIVE-LINK/api/eval/token \
+curl -X POST https://twiggy-genie-vwso.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 # -> {"token": "..."}
@@ -24,15 +24,15 @@ Normal users can sign up from the web page (`/api/signup`, `/api/login`).
 ## Connect an MCP client
 
 **MCP Inspector:** run `npx @modelcontextprotocol/inspector`, choose *Streamable HTTP*, URL
-`https://YOUR-LIVE-LINK/mcp`, add the bearer token, then Connect > Tools > List Tools.
+`https://twiggy-genie-vwso.onrender.com/mcp`, add the bearer token, then Connect > Tools > List Tools.
 
 **Claude Desktop / Cursor** (via the `mcp-remote` bridge):
 ```json
 {"mcpServers": {"twiggy": {"command": "npx",
-  "args": ["mcp-remote", "https://YOUR-LIVE-LINK/mcp", "--header", "Authorization: Bearer YOUR_TOKEN"]}}}
+  "args": ["mcp-remote", "https://twiggy-genie-vwso.onrender.com/mcp", "--header", "Authorization: Bearer YOUR_TOKEN"]}}}
 ```
 
-**Python check:** `python try_mcp.py https://YOUR-LIVE-LINK` lists the tools, shows a fake
+**Python check:** `python try_mcp.py https://twiggy-genie-vwso.onrender.com` lists the tools, shows a fake
 confirmation id being refused, places a real order, and shows a wrong token getting 401.
 
 ## The 8 tools
@@ -78,7 +78,14 @@ token cost.
 
 ### Eval results
 
-PASTE THE SUMMARY FROM EVAL_RESULTS.md HERE (numbers from a real run, not edited).
+One real run so far (27 Dec 2026, `python eval.py --limit 1`, model `gemini-3.8-flash`):
+
+- Intents run: 1. Task success: 0/1. Failure: the agent never showed a preview.
+- Constraint violations (unsafe dish, allergen, budget): 0
+- Crashed runs: 0. Tool calls: 1. Latency: 190.8 s.
+- Estimated tokens: 5,422 in / 1,624 out. Estimated cost: $0 (free tier).
+
+The required 25-intent run was not completed before the deadline. Earlier attempts failed with connection errors before reaching the model.
 
 ## More
 

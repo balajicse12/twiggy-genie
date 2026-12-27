@@ -1,0 +1,7 @@
+.env
+*.db
+__pycache__/
+.venv/
+EVAL_RESULTS_DRYRUN.md
+.pytest_cache/
+

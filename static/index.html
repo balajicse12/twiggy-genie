@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genie · Twiggy</title>
+<style>
+:root{--bg:#eef1ea;--ink:#17261e;--mute:#5d6b62;--card:#fbfcf9;--line:#d3dacd;--chili:#b8321f;--leaf:#2f6b4a}
+@media (prefers-color-scheme:dark){:root{--bg:#121a15;--ink:#e8eee6;--mute:#93a398;--card:#1a251e;--line:#2c3a31;--chili:#ef7b66;--leaf:#6fc596}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;min-height:100vh}
+h1,h2{font-family:Georgia,"Times New Roman",serif;margin:0}
+header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline}
+header h1{font-size:28px;letter-spacing:-.5px}header span{color:var(--mute);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:20px 24px;max-width:1100px;margin:0 auto}
+@media (max-width:820px){main{grid-template-columns:1fr;padding:14px}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px}
+#setup label{display:block;font-size:14px;color:var(--mute);margin:10px 0 3px}
+input,select,button{font:inherit;color:inherit}
+input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg)}
+button{cursor:pointer;border:0;border-radius:4px;padding:10px 16px;background:var(--leaf);color:#fff;font-weight:600}
+button:disabled{opacity:.5;cursor:wait}
+button.ghost{background:none;color:var(--mute);border:1px solid var(--line)}
+:focus-visible{outline:2px solid var(--chili);outline-offset:2px}
+#setup .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#err{color:var(--chili);min-height:22px;margin:8px 0 0}
+#chat{display:none;flex-direction:column;height:calc(100vh - 140px);min-height:420px}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-right:4px}
+.msg{max-width:88%;padding:10px 13px;border-radius:6px;white-space:pre-wrap}
+.user{align-self:flex-end;background:var(--leaf);color:#fff}
+.bot{align-self:flex-start;background:var(--bg);border:1px solid var(--line)}
+.tool{align-self:flex-start;font-size:13px;color:var(--mute);border-left:3px solid var(--line);padding:2px 10px;max-width:92%;word-break:break-word}
+.tool.bad{border-color:var(--chili);color:var(--chili)}
+.tool b{color:var(--ink)}
+#form{display:flex;gap:8px;margin-top:12px}
+#form input{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:400;padding:7px 12px}
+#cart h2{font-size:22px;margin-bottom:8px}
+.line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.total{display:flex;justify-content:space-between;font-weight:700;padding-top:10px;font-size:18px}
+.empty,.note{color:var(--mute);font-size:14px}.warn{color:var(--chili);font-size:14px;margin-top:8px}
+</style>
+</head>
+<body>
+<header><h1>Genie</h1><span>Twiggy's ordering assistant</span></header>
+<main>
+  <section>
+    <div class="panel" id="setup">
+      <h2>Tell Genie about you</h2>
+      <p class="note">Genie uses this to keep every dish safe for you. New email = new account.</p>
+      <div class="row"><div><label for="email">Email</label><input id="email" type="email" autocomplete="email"></div>
+      <div><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password"></div></div>
+      <div class="row"><div><label for="diet">Diet</label><select id="diet"><option value="veg">Vegetarian</option><option value="nonveg">Non-vegetarian</option><option value="eggetarian">Eggetarian</option><option value="jain">Jain</option></select></div>
+      <div><label for="city">City</label><select id="city"><option>Bengaluru</option><option>Mumbai</option><option>Delhi</option><option>Hyderabad</option><option>Chennai</option><option>Pune</option></select></div></div>
+      <div class="row"><div><label for="allergens">Allergens (comma separated)</label><input id="allergens" placeholder="peanut, dairy"></div>
+      <div><label for="budget">Default budget (Rs)</label><input id="budget" type="number" value="500" min="50"></div></div>
+      <p id="err" role="alert"></p>
+      <button id="go">Start ordering</button>
+    </div>
+    <div class="panel" id="chat">
+      <div id="log" aria-live="polite"></div>
+      <div class="chips" id="chips">
+        <button>Something spicy under Rs 300</button><button>What's in my cart?</button><button>Vegetarian dinner for two</button>
+      </div>
+      <form id="form"><input id="msg" placeholder="Say what you feel like eating" autocomplete="off" aria-label="Message"><button id="send">Send</button></form>
+    </div>
+  </section>
+  <aside class="panel" id="cart"><h2>Your cart</h2><div id="cartbody" class="empty">Nothing yet.</div></aside>
+</main>
+<script>
+const $=id=>document.getElementById(id);let token="";
+const post=(u,b,h={})=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),...h},body:JSON.stringify(b)});
+function show(text){$("err").textContent=text}
+$("go").onclick=async()=>{
+  const email=$("email").value.trim(),password=$("pw").value;
+  if(!email||!password)return show("Enter an email and a password.");
+  const profile={diet:$("diet").value,city:$("city").value,budget:+$("budget").value||500,
+    allergens:$("allergens").value.split(",").map(s=>s.trim()).filter(Boolean)};
+  let r=await post("/api/login",{email,password});
+  if(!r.ok){r=await post("/api/signup",{email,password,...profile});
+    if(!r.ok){const e=await r.json();return show(e.error==="EMAIL_TAKEN"?"That email exists. Check the password.":e.message)}}
+  token=(await r.json()).token;
+  const me=await(await fetch("/api/me",{headers:{Authorization:"Bearer "+token}})).json();
+  $("setup").style.display="none";$("chat").style.display="flex";
+  addBot("Hi! I'll only suggest food that fits your "+me.diet+" diet"+(me.allergens.length?" and skip "+me.allergens.join(", "):"")+". What are you in the mood for?");
+  refreshCart();
+};
+function add(cls,text){const d=document.createElement("div");d.className=cls;d.textContent=text;$("log").appendChild(d);$("log").scrollTop=1e9;return d}
+const addBot=t=>add("msg bot",t);
+async function refreshCart(){
+  const c=await(await fetch("/api/cart",{headers:{Authorization:"Bearer "+token}})).json();
+  const box=$("cartbody");box.innerHTML="";
+  if(!c.items.length){box.className="empty";box.textContent="Nothing yet.";return}
+  box.className="";
+  const h=document.createElement("div");h.className="note";h.textContent=c.restaurant;box.appendChild(h);
+  c.items.forEach(i=>{const l=document.createElement("div");l.className="line";
+    l.innerHTML="<span></span><span></span>";l.children[0].textContent=i.quantity+" × "+i.name;l.children[1].textContent="Rs "+i.line_total;box.appendChild(l)});
+  const t=document.createElement("div");t.className="total";t.innerHTML="<span>Total</span><span></span>";t.children[1].textContent="Rs "+c.total;box.appendChild(t);
+  if(c.over_budget){const w=document.createElement("div");w.className="warn";w.textContent="Above your budget.";box.appendChild(w)}
+}
+async function send(text){
+  add("msg user",text);$("chips").style.display="none";$("send").disabled=true;
+  let bot=null;
+  try{
+    const r=await post("/api/chat",{message:text});
+    const reader=r.body.getReader(),dec=new TextDecoder();let buf="";
+    while(true){
+      const {value,done}=await reader.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});const parts=buf.split("\n\n");buf=parts.pop();
+      for(const p of parts){if(!p.startsWith("data:"))continue;const ev=JSON.parse(p.slice(5));
+        if(ev.type==="text"){if(!bot)bot=addBot("");bot.textContent+=ev.delta;$("log").scrollTop=1e9}
+        else if(ev.type==="tool_call"){bot=null;const t=add("tool","");t.innerHTML="<b></b> <span></span>";t.children[0].textContent="Calling "+ev.name;t.children[1].textContent=JSON.stringify(ev.args)}
+        else if(ev.type==="tool_result"){add("tool"+(ev.ok?"":" bad"),(ev.ok?"Done: ":"Refused: ")+ev.preview.replace(/\s+/g," ").slice(0,160));refreshCart()}
+        else if(ev.type==="error"){addBot(ev.message)}}
+    }
+  }catch(e){addBot("Connection problem. Please try again.")}
+  $("send").disabled=false;refreshCart();$("msg").focus();
+}
+$("form").onsubmit=e=>{e.preventDefault();const t=$("msg").value.trim();if(!t||$("send").disabled)return;$("msg").value="";send(t)};
+$("chips").onclick=e=>{if(e.target.tagName==="BUTTON")send(e.target.textContent)};
+</script>
+</body>
+</html>
+
